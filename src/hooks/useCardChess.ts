@@ -137,6 +137,12 @@ export function useCardChess(
   const chessSocketRef = useRef<ChessSocket | null>(null);
   // Ref to track version without depending on full gameState in callbacks
   const versionRef = useRef(game?.version || 0);
+  const gameStatusRef = useRef(game?.game_state?.status || "active");
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const [drawPending, setDrawPending] = useState(false);
+  const drawTimeoutRef = useRef<number | null>(null);
+  const resyncGameRef = useRef<(forceThrottle?: boolean) => Promise<void>>(async () => {});
   const [gameState, setGameState] = useState<GameState>(() => ({
     deck: game?.game_state?.cards_deck || [],
     currentCards: game?.game_state?.current_cards || [],
@@ -195,8 +201,10 @@ export function useCardChess(
         cardsToDrawCount: game.cards_to_draw || 1,
         cardsRemaining: remainingCards(game),
         validMoves: moves,
+        noValidCard: (game.game_state.current_cards || []).length > 0 && moves.length === 0,
         pendingPromotion: null,
       }));
+      gameStatusRef.current = game.game_state.status;
       versionRef.current = newGameVersion;
     }
   }, [game, userId]);
@@ -236,6 +244,23 @@ export function useCardChess(
     [gameId, userId]
   );
 
+  const clearDrawPending = useCallback(() => {
+    if (drawTimeoutRef.current !== null) {
+      window.clearTimeout(drawTimeoutRef.current);
+      drawTimeoutRef.current = null;
+    }
+    setDrawPending(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (drawTimeoutRef.current !== null) {
+        window.clearTimeout(drawTimeoutRef.current);
+        drawTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (
       gameState.currentCards && gameState.currentCards.length > 0
@@ -250,19 +275,40 @@ export function useCardChess(
         validMoves: moves,
         noValidCard: moves.length === 0,
       }));
+    } else {
+      setGameState((prev) => (prev.noValidCard ? { ...prev, noValidCard: false } : prev));
     }
   }, [gameState.currentCards, gameState.userColor, gameState.currentPlayer]);
 
   const drawCard = useCallback(() => {
-    if (gameState.gameOver) return;
+    if (gameState.gameOver || drawPending) return;
     if (!gameId || !chessSocketRef.current) return;
-    // Emit to backend — backend pops cards from its deck, saves, then broadcasts game_updated to the room
+    // Emit to backend — backend pops cards from its deck, saves, then broadcasts game_updated to the room.
+    // Use an ack + 5s timeout fallback so a dropped/offline emit never leaves canDrawCard stuck false.
     playSound('cardDraw');
+    setDrawPending(true);
     setGameState((prev) => ({ ...prev, canDrawCard: false, noValidCard: false }));
-    chessSocketRef.current.drawCard(gameId);
+
+    if (drawTimeoutRef.current !== null) {
+      window.clearTimeout(drawTimeoutRef.current);
+    }
+    drawTimeoutRef.current = window.setTimeout(() => {
+      drawTimeoutRef.current = null;
+      setDrawPending(false);
+      void resyncGameRef.current(false);
+    }, 5000);
+
+    chessSocketRef.current.drawCard(gameId, (res) => {
+      if (!res?.ok) {
+        clearDrawPending();
+        void resyncGameRef.current(false);
+      }
+    });
   }, [
     gameState.gameOver,
+    drawPending,
     gameId,
+    clearDrawPending,
   ]);
 
   const updateMove = useCallback(
@@ -561,10 +607,12 @@ export function useCardChess(
   }, []);
 
   const applyServerGame = useCallback((updatedGame: ChessGame, force = false) => {
-    const statusChanged = gameState.gameStatus !== updatedGame.game_state.status;
+    clearDrawPending();
+    const statusChanged = gameStatusRef.current !== updatedGame.game_state.status;
     if (!force && updatedGame.version <= versionRef.current && !statusChanged) return;
     // console.log("Socket Update", updatedGame.version, versionRef.current);
     versionRef.current = updatedGame.version;
+    gameStatusRef.current = updatedGame.game_state.status;
 
     const backendCards = updatedGame.game_state.current_cards || [];
 
@@ -587,6 +635,7 @@ export function useCardChess(
       currentCards: backendCards,
       fromMoveSelected: null,
       validMoves: moves,
+      noValidCard: backendCards.length > 0 && moves.length === 0,
       deck: updatedGame.game_state.cards_deck || [],
       cardsRemaining: remainingCards(updatedGame),
       checkAttempts: updatedGame.game_state.check_attempts || 0,
@@ -596,36 +645,54 @@ export function useCardChess(
       pendingPromotion: null,
     }));
 
-    options.onGameStateChanged?.(updatedGame);
-  }, [options, gameState.gameStatus]);
+    optionsRef.current.onGameStateChanged?.(updatedGame);
+  }, [clearDrawPending]);
+
+  const lastResyncRef = useRef(0);
+  const resyncGame = useCallback(async (forceThrottle = false) => {
+    if (!gameId) return;
+    const now = Date.now();
+    if (!forceThrottle && now - lastResyncRef.current < 1000) return; // avoid error -> resync -> error loops
+    lastResyncRef.current = now;
+    try {
+      const response = await ChessAPI.getGameQuiet(gameId);
+      applyServerGame(response.data.data, true);
+    } catch (e) {
+      console.error("Failed to re-sync game state:", e);
+    }
+  }, [gameId, applyServerGame]);
+  resyncGameRef.current = resyncGame;
 
   const handleSocketUpdate = useCallback(
     (updatedGame: ChessGame) => applyServerGame(updatedGame, false),
     [applyServerGame]
   );
 
+  const handleJoinedGame = useCallback(
+    (payload: { gameId: string; data?: ChessGame }) => {
+      if (payload?.data) {
+        applyServerGame(payload.data, false);
+      } else {
+        void resyncGame(true);
+      }
+    },
+    [applyServerGame, resyncGame]
+  );
+
   // The server rejected something we did (stale version, illegal move, not our turn...). Moves are
   // applied to the local board optimistically, so without this the screen would keep showing a move
   // the server never accepted. Re-fetch the real game and overwrite local state.
-  const lastResyncRef = useRef(0);
   const handleSocketError = useCallback(async (err: { message: string }) => {
     console.warn("Server rejected an action:", err?.message);
-    if (!gameId) return;
-    const now = Date.now();
-    if (now - lastResyncRef.current < 1000) return; // avoid error -> resync -> error loops
-    lastResyncRef.current = now;
-    try {
-      const response = await ChessAPI.getGameQuiet(gameId);
-      applyServerGame(response.data.data, true);
-    } catch (e) {
-      console.error("Failed to re-sync game after server error:", e);
-    }
-  }, [gameId, applyServerGame]);
+    clearDrawPending();
+    await resyncGame(false);
+  }, [clearDrawPending, resyncGame]);
 
 
   const chessSocket = useChessSocket({
     gameId,
     onGameUpdate: handleSocketUpdate,
+    onJoinedGame: handleJoinedGame,
     onError: handleSocketError,
   });
 
@@ -697,6 +764,7 @@ export function useCardChess(
 
   useEffect(() => {
     const canDraw =
+      !drawPending &&
       gameState.isPlayerInGame &&
       gameState.userColor === gameState.currentPlayer &&
       (gameState.currentCards.length === 0 || gameState.noValidCard) &&
@@ -704,6 +772,7 @@ export function useCardChess(
       gameState.gameStatus === "active";
     setGameState((prev) => ({ ...prev, canDrawCard: canDraw }));
   }, [
+    drawPending,
     gameState.currentPlayer,
     gameState.userColor,
     gameState.isPlayerInGame,

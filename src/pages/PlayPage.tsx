@@ -129,10 +129,10 @@ export const PlayPage: React.FC = () => {
 
   const multiplayerGames = games.filter((game) => !game.is_vs_bot);
   const waitingGames = multiplayerGames.filter(
-    (game) => game.game_state.status === "active" && !game.player_black,
+    (game) => game.game_state.status === "waiting_for_opponent",
   );
   const activeGames = multiplayerGames.filter(
-    (game) => game.game_state.status === "active" && game.player_black,
+    (game) => game.game_state.status === "active",
   );
 
   if (loading) {
@@ -1186,7 +1186,7 @@ export const PlayPage: React.FC = () => {
                                   marginBottom: "4px",
                                 }}
                               >
-                                Created by {game.player_white}
+                                Created by {game.player_white_name || game.player_black_name || game.player_white || game.player_black}
                               </div>
                               <div
                                 style={{

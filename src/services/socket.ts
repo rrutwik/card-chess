@@ -5,9 +5,12 @@ const API_BASE_URL =
   (import.meta as unknown as { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL ||
   "https://backend-api.techkarmic.com";
 
+export type SocketAck = (res: { ok: boolean; message?: string }) => void;
+
 export class ChessSocket {
   private socket: Socket;
   private gameUpdateHandler?: (data: { gameId: string; data: ChessGame }) => void;
+  private joinedGameHandler?: (data: { gameId: string; data?: ChessGame }) => void;
   private currentGameId?: string;
   private errorHandler?: (err: { message: string; gameId?: string }) => void;
   // Remember intent so we can restore it after a reconnect (a new connection is a new socket id
@@ -30,8 +33,9 @@ export class ChessSocket {
       extraHeaders: authHeaders,
       transports: ["websocket"],
       reconnection: true,
-      reconnectionAttempts: 5,
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
       autoConnect: false,
     });
 
@@ -74,9 +78,29 @@ export class ChessSocket {
     this.socket.emit("update_game_state", { gameId, version, game_state: gameState });
   }
 
+  isConnected(): boolean {
+    return this.socket.connected;
+  }
+
   /** Emit to backend — backend pops cards from its deck, saves, and broadcasts game_updated to the room */
-  drawCard(gameId: string) {
-    this.socket.emit("draw_card", { gameId });
+  drawCard(gameId: string, ack?: SocketAck) {
+    if (ack) {
+      this.socket.emit("draw_card", { gameId }, ack);
+    } else {
+      this.socket.emit("draw_card", { gameId });
+    }
+  }
+
+  onJoinedGame(callback: (data: { gameId: string; data?: ChessGame }) => void) {
+    this.joinedGameHandler = callback;
+    this.socket.on("joined_game", this.joinedGameHandler);
+  }
+
+  offJoinedGame() {
+    if (this.joinedGameHandler) {
+      this.socket.off("joined_game", this.joinedGameHandler);
+      this.joinedGameHandler = undefined;
+    }
   }
 
   /** Server rejected an action (stale version, illegal move, not your turn...). */

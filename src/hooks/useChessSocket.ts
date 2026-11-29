@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChessSocket } from "../services/socket";
 import { getGuestToken } from "../utils/sessionIdentity";
 import { ChessGame } from "../services/api";
@@ -6,13 +6,15 @@ import { ChessGame } from "../services/api";
 interface Props {
   gameId?: string;
   onGameUpdate: (game: ChessGame) => void;
+  onJoinedGame?: (payload: { gameId: string; data?: ChessGame }) => void;
   /** Called when the server rejects an action, so the UI can re-sync with the real game state. */
   onError?: (err: { message: string; gameId?: string }) => void;
 }
 
-export function useChessSocket({ gameId, onGameUpdate, onError }: Props): ChessSocket | null {
-  const socketRef = useRef<ChessSocket>(null);
+export function useChessSocket({ gameId, onGameUpdate, onJoinedGame, onError }: Props): ChessSocket | null {
+  const [socketInstance, setSocketInstance] = useState<ChessSocket | null>(null);
   const callbackRef = useRef(onGameUpdate);
+  const joinedRef = useRef(onJoinedGame);
   const errorRef = useRef(onError);
 
   // Always keep latest callback (prevents stale closure)
@@ -21,11 +23,18 @@ export function useChessSocket({ gameId, onGameUpdate, onError }: Props): ChessS
   }, [onGameUpdate]);
 
   useEffect(() => {
+    joinedRef.current = onJoinedGame;
+  }, [onJoinedGame]);
+
+  useEffect(() => {
     errorRef.current = onError;
   }, [onError]);
 
   useEffect(() => {
-    if (!gameId) return;
+    if (!gameId) {
+      setSocketInstance(null);
+      return;
+    }
 
     const token = localStorage.getItem("authToken");
     const guestToken = getGuestToken();
@@ -33,12 +42,16 @@ export function useChessSocket({ gameId, onGameUpdate, onError }: Props): ChessS
     if (!token && !guestToken) return;
 
     const socket = new ChessSocket(token ?? undefined, guestToken ?? undefined);
-    socketRef.current = socket;
+    setSocketInstance(socket);
 
     socket.joinGame(gameId);
 
     socket.onGameState((data) => {
       callbackRef.current(data);
+    });
+
+    socket.onJoinedGame((payload) => {
+      joinedRef.current?.(payload);
     });
 
     socket.onError((err) => {
@@ -48,11 +61,12 @@ export function useChessSocket({ gameId, onGameUpdate, onError }: Props): ChessS
     return () => {
       socket.leaveGame(gameId);
       socket.offGameState();
+      socket.offJoinedGame();
       socket.offError();
       socket.disconnect();
-      socketRef.current = null;
+      setSocketInstance(null);
     };
   }, [gameId]);
 
-  return socketRef.current;
+  return socketInstance;
 }
