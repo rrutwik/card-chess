@@ -23,7 +23,7 @@ export const PlayPage: React.FC = () => {
   const { actualTheme } = useTheme();
   const isDark = actualTheme === "dark";
   const [games, setGames] = useState<ChessGame[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedMode, setSelectedMode] = useState<"human" | "bot">("human");
   const [selectedColor, setSelectedColor] = useState<"white" | "black">(
@@ -377,6 +377,17 @@ export const PlayPage: React.FC = () => {
         }}
       >
         <div style={{ marginBottom: "24px" }}>
+          <h1
+            style={{
+              fontSize: "clamp(24px, 4vw, 32px)",
+              fontWeight: 800,
+              color: isDark ? "#f9fafb" : "#111827",
+              textAlign: "center",
+              margin: "0 0 16px",
+            }}
+          >
+            Play Card Chess
+          </h1>
           {/* <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}

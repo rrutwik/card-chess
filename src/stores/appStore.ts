@@ -46,7 +46,7 @@ export const useAppStore = create<AppState>()(
         error: null,
         showRules: false,
         notifications: [],
-        isOnline: navigator.onLine,
+        isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
 
         // Actions
         setLoading: (loading: boolean, message?: string) => {

@@ -56,39 +56,25 @@
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "Card Chess",
-      "url": "https://cardchess.techkarmic.com/",
-      "description": "A free online chess variant where playing cards determine which pieces you can move. Play vs a bot or against a friend.",
-      "applicationCategory": "GameApplication",
-      "genre": "Strategy",
-      "operatingSystem": "Any",
-      "browserRequirements": "Requires JavaScript. Works on all modern browsers.",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      }
-    }
-    </script>
-  <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
       "@type": "WebSite",
       "name": "Card Chess",
       "alternateName": ["CardChess", "Card Chess Online"],
-      "url": "https://cardchess.techkarmic.com/"
+      "url": "https://cardchess.techkarmic.com/",
+      "publisher": {
+        "@type": "Organization",
+        "name": "TechKarmic",
+        "url": "https://techkarmic.com/"
+      }
     }
     </script>
 </head>
 
 <body>
-  <div id="root"></div>
-  <noscript>
+  <div id="root"><!--app-html--><noscript>
     <h1>Card Chess — Chess Meets Cards</h1>
     <p>Card Chess is a free online chess variant where playing cards decide which piece you can move. Play against a bot or challenge a friend. JavaScript is required to play.</p>
     <p><a href="/how-to-play">How to play Card Chess</a> · <a href="/play">Play Card Chess</a> · <a href="/privacy-policy">Privacy policy</a></p>
-  </noscript>
+  </noscript><!--/app-html--></div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 

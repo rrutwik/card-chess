@@ -29,27 +29,30 @@ export function breadcrumbJsonLd(trail: { name: string; path: string }[]): JsonL
   };
 }
 
-export function faqJsonLd(faqs: { question: string; answer: string }[]): JsonLd {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: faqs.map((faq) => ({
-      '@type': 'Question',
-      name: faq.question,
-      acceptedAnswer: { '@type': 'Answer', text: faq.answer },
-    })),
-  };
-}
-
 /** JSON-LD blocks for a given path, or [] when the page has none. */
-export function jsonLdForPath(path: string, faqs: { question: string; answer: string }[]): JsonLd[] {
+export function jsonLdForPath(path: string): JsonLd[] {
   if (path === '/how-to-play') {
     return [
       breadcrumbJsonLd([
         { name: SITE_NAME, path: '/' },
         { name: 'How to Play', path: '/how-to-play' },
       ]),
-      faqJsonLd(faqs),
+    ];
+  }
+  if (path === '/play') {
+    return [
+      breadcrumbJsonLd([
+        { name: SITE_NAME, path: '/' },
+        { name: 'Play', path: '/play' },
+      ]),
+    ];
+  }
+  if (path === '/privacy-policy') {
+    return [
+      breadcrumbJsonLd([
+        { name: SITE_NAME, path: '/' },
+        { name: 'Privacy Policy', path: '/privacy-policy' },
+      ]),
     ];
   }
   return [];

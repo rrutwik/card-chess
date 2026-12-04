@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { HOW_TO_PLAY_FAQS } from './faqs';
 import { jsonLdForPath, setRouteJsonLd } from './jsonld';
 import { DEFAULT_OG_IMAGE, SITE_URL, getSeoForPath, normalizePath } from './routes';
 
@@ -58,6 +57,6 @@ export function useSeo(): void {
     upsertMeta('meta[name="twitter:description"]', 'name', 'twitter:description', seo.description);
     upsertMeta('meta[name="twitter:image"]', 'name', 'twitter:image', DEFAULT_OG_IMAGE);
 
-    setRouteJsonLd(jsonLdForPath(path, HOW_TO_PLAY_FAQS));
+    setRouteJsonLd(jsonLdForPath(path));
   }, [pathname]);
 }

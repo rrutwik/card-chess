@@ -95,9 +95,9 @@ export const Header: React.FC<HeaderProps> = ({
             flex: 1
           }}>
             {showBackButton && (
-              <button
+              <Link
+                to={backTo}
                 className="hdr-btn"
-                onClick={() => navigate(backTo)}
                 style={{
                   padding: '8px',
                   color: isDark ? '#9ca3af' : '#6b7280',
@@ -108,7 +108,8 @@ export const Header: React.FC<HeaderProps> = ({
                   transition: 'all 0.2s ease',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center'
+                  justifyContent: 'center',
+                  textDecoration: 'none'
                 }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.color = isDark ? '#f9fafb' : '#1f2937';
@@ -123,7 +124,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <svg style={{ width: '20px', height: '20px' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
-              </button>
+              </Link>
             )}
 
             <div style={{

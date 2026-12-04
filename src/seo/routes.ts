@@ -11,19 +11,25 @@ export interface SeoConfig {
   indexable: boolean;
   /** false => no canonical link (used for the not-found view). */
   canonical: boolean;
+  lastmod?: string;
+  changefreq?: string;
+  priority?: string;
 }
 
 /**
- * Exact-path SEO config. Indexable URLs here must also be listed in public/sitemap.xml,
- * and non-indexable app screens must also have an X-Robots-Tag rule in public/_headers.
+ * Exact-path SEO config. Indexable URLs here are prerendered and emitted to sitemap.xml.
+ * Non-indexable app screens also have an X-Robots-Tag rule in public/_headers.
  */
-const ROUTE_SEO: Record<string, SeoConfig> = {
+export const ROUTE_SEO: Record<string, SeoConfig> = {
   '/': {
     title: 'Card Chess — Chess Meets Cards | Free Online Strategy Game',
     description:
       'Card Chess is a free online strategy game that combines chess with playing cards. Draw cards to decide which piece you can move. Play vs a bot or challenge a friend.',
     indexable: true,
     canonical: true,
+    lastmod: '2026-12-03',
+    changefreq: 'weekly',
+    priority: '1.0',
   },
   '/how-to-play': {
     title: 'How to Play Card Chess: Rules, Cards & Pieces | Card Chess',
@@ -31,6 +37,9 @@ const ROUTE_SEO: Record<string, SeoConfig> = {
       'Learn the Card Chess rules: how each playing card decides which chess piece you can move, how pawns, jokers and check work, plus beginner strategy tips.',
     indexable: true,
     canonical: true,
+    lastmod: '2026-12-03',
+    changefreq: 'monthly',
+    priority: '0.9',
   },
   '/play': {
     title: 'Play Card Chess Online Free vs Bot | Card Chess',
@@ -38,6 +47,9 @@ const ROUTE_SEO: Record<string, SeoConfig> = {
       'Play Card Chess free in your browser. Draw a card, move the matching piece and try to beat the bot. No download needed.',
     indexable: true,
     canonical: true,
+    lastmod: '2026-12-03',
+    changefreq: 'monthly',
+    priority: '0.8',
   },
   '/privacy-policy': {
     title: 'Privacy Policy | Card Chess',
@@ -45,6 +57,9 @@ const ROUTE_SEO: Record<string, SeoConfig> = {
       'Read the Card Chess privacy policy: what information we collect, how it is used and the choices you have.',
     indexable: true,
     canonical: true,
+    lastmod: '2026-12-03',
+    changefreq: 'yearly',
+    priority: '0.2',
   },
   '/login': {
     title: 'Log In | Card Chess',

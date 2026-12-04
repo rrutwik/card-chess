@@ -47,7 +47,28 @@ export const SiteFooter: React.FC = () => {
           ))}
         </ul>
       </nav>
-      <p style={{ margin: '12px 0 0' }}>Card Chess — chess meets cards. Free to play online.</p>
+      <p style={{ margin: '12px 0 0' }}>
+        Card Chess — chess meets cards. A{' '}
+        <a
+          href="https://techkarmic.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ color: isDark ? '#c7d2fe' : '#4f46e5', textDecoration: 'none' }}
+        >
+          TechKarmic
+        </a>{' '}
+        product.
+      </p>
+      <p style={{ margin: '8px 0 0', fontSize: 12 }}>
+        More from TechKarmic:{' '}
+        <a href="https://postiq.techkarmic.com" target="_blank" rel="noopener noreferrer" style={{ color: isDark ? '#c7d2fe' : '#4f46e5', textDecoration: 'none' }}>PostIQ</a>
+        {' · '}
+        <a href="https://codes.techkarmic.com" target="_blank" rel="noopener noreferrer" style={{ color: isDark ? '#c7d2fe' : '#4f46e5', textDecoration: 'none' }}>Indian Codes Hub</a>
+        {' · '}
+        <a href="https://taash.techkarmic.com" target="_blank" rel="noopener noreferrer" style={{ color: isDark ? '#c7d2fe' : '#4f46e5', textDecoration: 'none' }}>Taash</a>
+        {' · '}
+        <a href="https://creatorsai.techkarmic.com" target="_blank" rel="noopener noreferrer" style={{ color: isDark ? '#c7d2fe' : '#4f46e5', textDecoration: 'none' }}>CreatorsAI</a>
+      </p>
     </footer>
   );
 };
