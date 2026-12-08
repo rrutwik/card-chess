@@ -1,4 +1,5 @@
 import { SITE_NAME, SITE_URL } from './routes';
+import { HOW_TO_PLAY_DESCRIPTION, HOW_TO_PLAY_NAME, TURN_STEPS } from './howto';
 
 type JsonLd = Record<string, unknown>;
 
@@ -29,6 +30,22 @@ export function breadcrumbJsonLd(trail: { name: string; path: string }[]): JsonL
   };
 }
 
+/** HowTo for the turn steps on /how-to-play, built from the same list the page renders. */
+export function howToPlayJsonLd(): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: HOW_TO_PLAY_NAME,
+    description: HOW_TO_PLAY_DESCRIPTION,
+    step: TURN_STEPS.map((step, index) => ({
+      '@type': 'HowToStep',
+      position: index + 1,
+      name: step.name,
+      text: step.text,
+    })),
+  };
+}
+
 /** JSON-LD blocks for a given path, or [] when the page has none. */
 export function jsonLdForPath(path: string): JsonLd[] {
   if (path === '/how-to-play') {
@@ -37,6 +54,7 @@ export function jsonLdForPath(path: string): JsonLd[] {
         { name: SITE_NAME, path: '/' },
         { name: 'How to Play', path: '/how-to-play' },
       ]),
+      howToPlayJsonLd(),
     ];
   }
   if (path === '/play') {

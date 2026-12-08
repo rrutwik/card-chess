@@ -6,6 +6,7 @@ import { CollapsibleRulesSidebar } from '../components/CollapsibleRulesSidebar';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAppStore } from '../stores/appStore';
 import { HOW_TO_PLAY_FAQS } from '../seo/faqs';
+import { TURN_STEPS } from '../seo/howto';
 
 const CARD_TABLE: { card: string; piece: string; note: string }[] = [
   { card: '2', piece: 'Pawn on the a-file', note: 'The pawn standing on the a-file moves.' },
@@ -119,10 +120,9 @@ export const HowToPlayPage: React.FC = () => {
 
         <h2 style={h2}>How a turn works</h2>
         <ol style={{ ...p, paddingLeft: 22 }}>
-          <li style={li}><strong>Draw.</strong> Press “Draw Card” to receive your card or cards for the turn. Depending on the game mode you draw between 1 and 5 cards (quick matchmaking uses 3).</li>
-          <li style={li}><strong>Pick a piece.</strong> Choose a piece that one of your cards allows. Its legal moves are highlighted.</li>
-          <li style={li}><strong>Move.</strong> Click a highlighted square. The move must be legal in chess, so you can&apos;t leave your own king in check.</li>
-          <li style={li}><strong>Pass the turn.</strong> Your opponent draws and the game continues.</li>
+          {TURN_STEPS.map((step) => (
+            <li key={step.name} style={li}><strong>{step.name}.</strong> {step.text}</li>
+          ))}
         </ol>
 
         <h2 style={h2}>Special situations</h2>
