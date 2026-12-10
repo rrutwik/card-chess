@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { Users, Search, X, Crown, Swords, Wifi } from "lucide-react";
 import { Header } from "../components/Header";
+import { ConnectionBanner } from "../components/ConnectionBanner";
 import { useTheme } from "../contexts/ThemeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { getGuestToken } from "../utils/sessionIdentity";
@@ -22,6 +23,7 @@ export const FindOpponentPage: React.FC = () => {
   const [foundGameId, setFoundGameId] = useState<string | null>(null);
   const [foundColor, setFoundColor] = useState<"white" | "black" | null>(null);
   const [timeoutWarning, setTimeoutWarning] = useState(false);
+  const [isConnected, setIsConnected] = useState(false);
 
   const socketRef = useRef<ChessSocket | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -37,6 +39,7 @@ export const FindOpponentPage: React.FC = () => {
       if (!token && !guestToken) return;
       const socket = new ChessSocket(token, guestToken ?? undefined);
       socketRef.current = socket;
+      socket.onConnectionChange(setIsConnected);
 
       // Get initial count
       socket.requestMatchmakingCount();
@@ -69,6 +72,7 @@ export const FindOpponentPage: React.FC = () => {
         socketRef.current.disconnect();
         socketRef.current = null;
       }
+      setIsConnected(false);
       stopTimer();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,7 +87,7 @@ export const FindOpponentPage: React.FC = () => {
   };
 
   const handleFindOpponent = useCallback(() => {
-    if (!socketRef.current || state !== "idle") return;
+    if (!socketRef.current?.isConnected() || state !== "idle") return;
     setState("searching");
     setSearchSeconds(0);
     timerRef.current = setInterval(() => {
@@ -134,6 +138,7 @@ export const FindOpponentPage: React.FC = () => {
       flexDirection: "column",
     }}>
       <Header />
+      <ConnectionBanner connected={isConnected} />
 
       {/* Floating background blobs */}
       <div style={{ position: "fixed", inset: 0, pointerEvents: "none", overflow: "hidden", zIndex: 0 }}>
@@ -263,13 +268,16 @@ export const FindOpponentPage: React.FC = () => {
                 <motion.button
                   id="find-opponent-btn"
                   onClick={handleFindOpponent}
+                  disabled={!isConnected}
                   whileHover={{ scale: 1.04 }}
                   whileTap={{ scale: 0.97 }}
                   style={{
                     width: "100%", padding: "16px",
                     background: "linear-gradient(135deg, #667eea 0%, #a855f7 100%)",
                     color: "white", border: "none", borderRadius: 16,
-                    fontSize: 16, fontWeight: 700, cursor: "pointer",
+                    fontSize: 16, fontWeight: 700,
+                    cursor: isConnected ? "pointer" : "not-allowed",
+                    opacity: isConnected ? 1 : 0.6,
                     boxShadow: "0 8px 24px rgba(102,126,234,0.5)",
                     display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
                   }}

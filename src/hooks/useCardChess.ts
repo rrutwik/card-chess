@@ -282,7 +282,7 @@ export function useCardChess(
 
   const drawCard = useCallback(() => {
     if (gameState.gameOver || drawPending) return;
-    if (!gameId || !chessSocketRef.current) return;
+    if (!gameId || !chessSocketRef.current?.isConnected()) return;
     // Emit to backend — backend pops cards from its deck, saves, then broadcasts game_updated to the room.
     // Use an ack + 5s timeout fallback so a dropped/offline emit never leaves canDrawCard stuck false.
     playSound('cardDraw');
@@ -390,6 +390,9 @@ export function useCardChess(
 
   const chessMakeMove = useCallback(
     (fromSquare: Square, toSquare: Square, promotion: string, usedCard: PlayingCard) => {
+      // A move made offline would show on the board but might never reach the server.
+      if (!chessSocketRef.current?.isConnected()) return false;
+
       try {
         const mv = gameRef.current.move({
           from: fromSquare,
@@ -671,7 +674,8 @@ export function useCardChess(
   const handleJoinedGame = useCallback(
     (payload: { gameId: string; data?: ChessGame }) => {
       if (payload?.data) {
-        applyServerGame(payload.data, false);
+        // Same version still overwrites: it undoes a move that was lost with the old connection.
+        applyServerGame(payload.data, payload.data.version >= versionRef.current);
       } else {
         void resyncGame(true);
       }
@@ -689,7 +693,7 @@ export function useCardChess(
   }, [clearDrawPending, resyncGame]);
 
 
-  const chessSocket = useChessSocket({
+  const { socket: chessSocket, isConnected } = useChessSocket({
     gameId,
     onGameUpdate: handleSocketUpdate,
     onJoinedGame: handleJoinedGame,
@@ -764,6 +768,7 @@ export function useCardChess(
 
   useEffect(() => {
     const canDraw =
+      isConnected &&
       !drawPending &&
       gameState.isPlayerInGame &&
       gameState.userColor === gameState.currentPlayer &&
@@ -772,6 +777,7 @@ export function useCardChess(
       gameState.gameStatus === "active";
     setGameState((prev) => ({ ...prev, canDrawCard: canDraw }));
   }, [
+    isConnected,
     drawPending,
     gameState.currentPlayer,
     gameState.userColor,
@@ -785,6 +791,7 @@ export function useCardChess(
   return {
     game: gameRef.current,
     gameState,
+    isConnected,
     drawCard,
     handleSquareClick,
     onDrop,

@@ -6,6 +6,7 @@ import { CompactGameControls } from "../components/CompactGameControls";
 import { CollapsibleRulesSidebar } from "../components/CollapsibleRulesSidebar";
 import { MoveHistoryFooter } from "../components/MoveHistoryFooter";
 import { Header } from "../components/Header";
+import { ConnectionBanner } from "../components/ConnectionBanner";
 import { useCardChess } from "../hooks/useCardChess";
 import { ChessAPI, ApiError, ChessGame } from "../services/api";
 import { useGameStore } from "../stores/gameStore";
@@ -216,6 +217,7 @@ export const GamePage: React.FC = () => {
   const {
     game: chessGame,
     gameState,
+    isConnected,
     drawCard,
     onDrop,
     playRandomValidMove,
@@ -290,7 +292,7 @@ export const GamePage: React.FC = () => {
   // Bot auto-play
   useEffect(() => {
     const shouldBotPlay =
-      isBotGame && isPlayerInGame &&
+      isConnected && isBotGame && isPlayerInGame &&
       gameState.gameStatus === "active" && !gameState.gameOver &&
       gameState.currentPlayer !== gameState.userColor;
 
@@ -326,7 +328,7 @@ export const GamePage: React.FC = () => {
       }
       botActionInFlightRef.current = false;
     };
-  }, [isBotGame, isPlayerInGame, gameState.gameStatus, gameState.gameOver,
+  }, [isConnected, isBotGame, isPlayerInGame, gameState.gameStatus, gameState.gameOver,
     gameState.currentPlayer, gameState.userColor, gameState.currentCards,
     gameState.noValidCard, gameState.validMoves.length, drawCard, playRandomValidMove]);
 
@@ -867,6 +869,7 @@ export const GamePage: React.FC = () => {
       {isSide ? <Header /> : <GameTopBar />}
 
       {/* Banners */}
+      {currentGame && !gameState.gameOver && <ConnectionBanner connected={isConnected} />}
       {!isBotGame && canJoinGame && !isPlayerInGame && <JoinBanner />}
       {!isBotGame && isWaitingForOpponent && <WaitingBanner />}
 

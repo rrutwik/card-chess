@@ -11,8 +11,12 @@ interface Props {
   onError?: (err: { message: string; gameId?: string }) => void;
 }
 
-export function useChessSocket({ gameId, onGameUpdate, onJoinedGame, onError }: Props): ChessSocket | null {
+export function useChessSocket({ gameId, onGameUpdate, onJoinedGame, onError }: Props): {
+  socket: ChessSocket | null;
+  isConnected: boolean;
+} {
   const [socketInstance, setSocketInstance] = useState<ChessSocket | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
   const callbackRef = useRef(onGameUpdate);
   const joinedRef = useRef(onJoinedGame);
   const errorRef = useRef(onError);
@@ -45,6 +49,7 @@ export function useChessSocket({ gameId, onGameUpdate, onJoinedGame, onError }: 
     setSocketInstance(socket);
 
     socket.joinGame(gameId);
+    socket.onConnectionChange(setIsConnected);
 
     socket.onGameState((data) => {
       callbackRef.current(data);
@@ -65,8 +70,9 @@ export function useChessSocket({ gameId, onGameUpdate, onJoinedGame, onError }: 
       socket.offError();
       socket.disconnect();
       setSocketInstance(null);
+      setIsConnected(false);
     };
   }, [gameId]);
 
-  return socketInstance;
+  return { socket: socketInstance, isConnected };
 }

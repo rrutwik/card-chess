@@ -7,6 +7,13 @@ const API_BASE_URL =
 
 export type SocketAck = (res: { ok: boolean; message?: string }) => void;
 
+// Socket.IO does not retry after the server rejects or closes a connection, so we do.
+const RETRY_MIN_DELAY_MS = 2000;
+// The retry delay doubles up to this, so a permanently bad session does not hammer the server.
+const RETRY_MAX_DELAY_MS = 30000;
+// Wait before asking again after the server failed to add us to a game.
+const REJOIN_DELAY_MS = 3000;
+
 export class ChessSocket {
   private socket: Socket;
   private gameUpdateHandler?: (data: { gameId: string; data: ChessGame }) => void;
@@ -18,6 +25,9 @@ export class ChessSocket {
   private hasConnectedOnce = false;
   private wantsMatchmaking = false;
   private wantsMatchmakingCount = false;
+  private retryDelayMs = RETRY_MIN_DELAY_MS;
+  private retryTimer?: ReturnType<typeof setTimeout>;
+  private rejoinTimer?: ReturnType<typeof setTimeout>;
 
   constructor(token?: string, guestToken?: string) {
     const authHeaders: Record<string, string> = {};
@@ -41,6 +51,7 @@ export class ChessSocket {
 
     this.socket.on("connect", () => {
       console.log("✅ Socket connected:", this.socket.id);
+      this.retryDelayMs = RETRY_MIN_DELAY_MS;
       if (this.currentGameId) {
         this.joinGame(this.currentGameId);
       }
@@ -53,13 +64,39 @@ export class ChessSocket {
 
     this.socket.on("disconnect", (reason) => {
       console.log("❌ Socket disconnected:", reason);
+      this.retryIfGivenUp();
     });
 
     this.socket.on("connect_error", (err) => {
       console.error("🚨 Socket error:", err.message);
+      this.retryIfGivenUp();
+    });
+
+    this.socket.on("error", (err: { retryable?: boolean; gameId?: string }) => {
+      if (!err?.retryable || !err.gameId || err.gameId !== this.currentGameId) return;
+      clearTimeout(this.rejoinTimer);
+      this.rejoinTimer = setTimeout(() => {
+        // A disconnected socket rejoins from the "connect" handler instead.
+        if (this.currentGameId && this.socket.connected) this.joinGame(this.currentGameId);
+      }, REJOIN_DELAY_MS);
     });
 
     this.socket.connect();
+  }
+
+  // `active` is true while Socket.IO is still reconnecting by itself.
+  private retryIfGivenUp() {
+    if (this.socket.active) return;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => this.socket.connect(), this.retryDelayMs);
+    this.retryDelayMs = Math.min(this.retryDelayMs * 2, RETRY_MAX_DELAY_MS);
+  }
+
+  /** Reports the current connection state now and on every change. */
+  onConnectionChange(callback: (connected: boolean) => void) {
+    this.socket.on("connect", () => callback(true));
+    this.socket.on("disconnect", () => callback(false));
+    callback(this.socket.connected);
   }
 
   // ── Game ──────────────────────────────────────────────────────────────────
@@ -184,6 +221,8 @@ export class ChessSocket {
   // ── Lifecycle ─────────────────────────────────────────────────────────────
 
   disconnect() {
+    clearTimeout(this.retryTimer);
+    clearTimeout(this.rejoinTimer);
     this.socket.removeAllListeners();
     if (!this.socket.disconnected) {
       this.socket.disconnect();
